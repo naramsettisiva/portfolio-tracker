@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Investment Portfolio Tracker - ₹5,000/Day Strategy</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #111827;
+            --bg-tertiary: #1a2332;
+            --accent-green: #00ff88;
+            --accent-red: #ff4466;
+            --accent-blue: #00d4ff;
+            --accent-yellow: #ffd000;
+            --text-primary: #e8edf4;
+            --text-secondary: #9ca3af;
+            --text-muted: #6b7280;
+            --border: #2a3447;
+            --shadow: rgba(0, 255, 136, 0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* Animated grid background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(var(--border) 1px, transparent 1px),
+                linear-gradient(90deg, var(--border) 1px, transparent 1px);
+            background-size: 50px 50px;
+            opacity: 0.3;
+            z-index: -1;
+            animation: gridMove 20s linear infinite;
+        }
+
+        @keyframes gridMove {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(50px, 50px); }
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header */
+        header {
+            background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-tertiary) 100%);
+            border-bottom: 2px solid var(--accent-green);
+            padding: 30px 0;
+            margin-bottom: 40px;
+            box-shadow: 0 10px 40px rgba(0, 255, 136, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0, 255, 136, 0.03) 2px,
+                rgba(0, 255, 136, 0.03) 4px
+            );
+            animation: scanline 10s linear infinite;
+        }
+
+        @keyframes scanline {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100%); }
+        }
+
+        h1 {
+            font-family: 'Syne', sans-serif;
+            font-size: 3rem;
+            font-weight: 800;
+            text-align: center;
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-transform: uppercase;
+            letter-spacing: -2px;
+            margin-bottom: 10px;
+            position: relative;
+            animation: glowPulse 3s ease-in-out infinite;
+        }
+
+        @keyframes glowPulse {
+            0%, 100% { filter: drop-shadow(0 0 20px rgba(0, 255, 136, 0.5)); }
+            50% { filter: drop-shadow(0 0 30px rgba(0, 255, 136, 0.8)); }
+        }
+
+        .subtitle {
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            position: relative;
+        }
+
+        /* Live status indicator */
+        .live-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid var(--accent-green);
+            border-radius: 20px;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-left: 10px;
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--accent-green);
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.7); }
+            50% { opacity: 0.5; box-shadow: 0 0 0 10px rgba(0, 255, 136, 0); }
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            padding: 10px;
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            flex-wrap: wrap;
+        }
+
+        .tab {
+            flex: 1;
+            min-width: 120px;
+            padding: 12px 20px;
+            background: transparent;
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 500;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .tab::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 136, 0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .tab:hover::before {
+            left: 100%;
+        }
+
+        .tab:hover {
+            border-color: var(--accent-green);
+            color: var(--accent-green);
+            transform: translateY(-2px);
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, rgba(0, 255, 136, 0.1), rgba(0, 212, 255, 0.1));
+            border-color: var(--accent-green);
+            color: var(--accent-green);
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.3);
+        }
+
+        /* Cards */
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent-green), var(--accent-blue));
+            transform: scaleX(0);
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .card:hover {
+            border-color: var(--accent-green);
+            box-shadow: 0 8px 30px rgba(0, 255, 136, 0.2);
+            transform: translateY(-4px);
+        }
+
+        .card-header {
+            font-family: 'Syne', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+            text-transform: uppercase;
+            letter-spacing: -1px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .card-icon {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 100px;
+            height: 100px;
+            background: radial-gradient(circle, rgba(0, 255, 136, 0.1), transparent);
+            border-radius: 50%;
+            transform: translate(50%, -50%);
+        }
+
+        .stat-card:hover {
+            border-color: var(--accent-green);
+            transform: scale(1.02);
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-family: 'Syne', sans-serif;
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+
+        .stat-change {
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .positive { color: var(--accent-green); }
+        .negative { color: var(--accent-red); }
+        .neutral { color: var(--accent-blue); }
+
+        /* Table */
+        .table-container {
+            overflow-x: auto;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        thead {
+            background: var(--bg-tertiary);
+            position: sticky;
+            top: 0;
+        }
+
+        th {
+            padding: 16px;
+            text-align: left;
+            color: var(--accent-green);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 1px;
+            border-bottom: 2px solid var(--accent-green);
+        }
+
+        td {
+            padding: 16px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-secondary);
+        }
+
+        tr:hover {
+            background: rgba(0, 255, 136, 0.05);
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
+            color: var(--bg-primary);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 255, 136, 0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(0, 255, 136, 0.5);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--accent-green);
+            border: 1px solid var(--accent-green);
+            box-shadow: none;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(0, 255, 136, 0.1);
+        }
+
+        /* Alert badges */
+        .alert-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .alert-critical {
+            background: rgba(255, 68, 102, 0.2);
+            color: var(--accent-red);
+            border: 1px solid var(--accent-red);
+        }
+
+        .alert-high {
+            background: rgba(255, 208, 0, 0.2);
+            color: var(--accent-yellow);
+            border: 1px solid var(--accent-yellow);
+        }
+
+        .alert-medium {
+            background: rgba(0, 212, 255, 0.2);
+            color: var(--accent-blue);
+            border: 1px solid var(--accent-blue);
+        }
+
+        .alert-low {
+            background: rgba(0, 255, 136, 0.2);
+            color: var(--accent-green);
+            border: 1px solid var(--accent-green);
+        }
+
+        /* Progress bars */
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: var(--bg-tertiary);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-green), var(--accent-blue));
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+
+        /* Form inputs */
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--accent-green);
+            box-shadow: 0 0 0 3px rgba(0, 255, 136, 0.1);
+        }
+
+        /* Grid layouts */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+        }
+
+        /* Chart container */
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 20px;
+        }
+
+        /* Animations */
+        @keyframes slideInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-in {
+            animation: slideInUp 0.6s ease-out;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .grid-2 {
+                grid-template-columns: 1fr;
+            }
+
+            .tabs {
+                flex-direction: column;
+            }
+
+            .tab {
+                min-width: 100%;
+            }
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--accent-green);
+            border-radius: 5px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-blue);
+        }
+
+        /* Loading skeleton */
+        .skeleton {
+            background: linear-gradient(90deg, var(--bg-tertiary) 25%, var(--border) 50%, var(--bg-tertiary) 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s infinite;
+        }
+
+        @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 14, 26, 0.9);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--bg-secondary);
+            border: 2px solid var(--accent-green);
+            border-radius: 16px;
+            padding: 40px;
+            max-width: 600px;
+            width: 90%;
+            box-shadow: 0 20px 60px rgba(0, 255, 136, 0.3);
+            animation: slideInUp 0.3s ease-out;
+        }
+
+        .close-modal {
+            float: right;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-secondary);
+            transition: color 0.3s;
+        }
+
+        .close-modal:hover {
+            color: var(--accent-red);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Sample data structure
+        const initialPortfolioData = {
+            totalInvested: 0,
+            currentValue: 0,
+            totalGainLoss: 0,
+            absoluteReturn: 0,
+            xirr: 0,
+            dayCount: 0,
+            holdings: [],
+            transactions: [],
+            allocation: {
+                'Large Cap': { target: 30, current: 0, invested: 0, currentValue: 0 },
+                'Multi-Cap Funds': { target: 20, current: 0, invested: 0, currentValue: 0 },
+                'Sectoral Leaders': { target: 10, current: 0, invested: 0, currentValue: 0 },
+                'Mid-Cap': { target: 15, current: 0, invested: 0, currentValue: 0 },
+                'Small-Cap': { target: 15, current: 0, invested: 0, currentValue: 0 },
+                'Opportunities': { target: 10, current: 0, invested: 0, currentValue: 0 },
+            },
+            alerts: [
+                { type: 'Individual Stop Loss', condition: 'Stock down 15% from peak', status: 'OK', priority: 'HIGH', triggered: false },
+                { type: 'Portfolio Drawdown', condition: 'Down 12% in a month', status: 'OK', priority: 'HIGH', triggered: false },
+                { type: 'Market Crash', condition: 'Nifty down > 15%', status: 'OK', priority: 'MEDIUM', triggered: false },
+                { type: 'Concentration Risk', condition: 'Single stock > 10%', status: 'OK', priority: 'MEDIUM', triggered: false },
+            ],
+            monthlyPerformance: []
+        };
+
+        function PortfolioTracker() {
+            const [activeTab, setActiveTab] = useState('dashboard');
+            const [portfolio, setPortfolio] = useState(() => {
+                const saved = localStorage.getItem('portfolioData');
+                return saved ? JSON.parse(saved) : initialPortfolioData;
+            });
+            const [showModal, setShowModal] = useState(false);
+            const [newTransaction, setNewTransaction] = useState({
+                date: new Date().toISOString().split('T')[0],
+                type: 'BUY',
+                category: 'Large Cap',
+                name: '',
+                quantity: 0,
+                price: 0,
+                amount: 5000
+            });
+
+            useEffect(() => {
+                localStorage.setItem('portfolioData', JSON.stringify(portfolio));
+            }, [portfolio]);
+
+            const addTransaction = () => {
+                const transaction = {
+                    ...newTransaction,
+                    id: Date.now(),
+                    totalValue: newTransaction.quantity * newTransaction.price
+                };
+
+                setPortfolio(prev => ({
+                    ...prev,
+                    transactions: [...prev.transactions, transaction],
+                    totalInvested: prev.totalInvested + transaction.amount,
+                    dayCount: prev.dayCount + 1
+                }));
+
+                setShowModal(false);
+                setNewTransaction({
+                    date: new Date().toISOString().split('T')[0],
+                    type: 'BUY',
+                    category: 'Large Cap',
+                    name: '',
+                    quantity: 0,
+                    price: 0,
+                    amount: 5000
+                });
+            };
+
+            const DashboardView = () => (
+                <div className="animate-in">
+                    <div className="stats-grid">
+                        <div className="stat-card">
+                            <div className="stat-label">Total Invested</div>
+                            <div className="stat-value">₹{portfolio.totalInvested.toLocaleString('en-IN')}</div>
+                            <div className="stat-change neutral">
+                                Day {portfolio.dayCount} of 100
+                            </div>
+                        </div>
+                        <div className="stat-card">
+                            <div className="stat-label">Portfolio Value</div>
+                            <div className="stat-value">₹{portfolio.currentValue.toLocaleString('en-IN')}</div>
+                            <div className={`stat-change ${portfolio.totalGainLoss >= 0 ? 'positive' : 'negative'}`}>
+                                {portfolio.totalGainLoss >= 0 ? '▲' : '▼'} ₹{Math.abs(portfolio.totalGainLoss).toLocaleString('en-IN')}
+                            </div>
+                        </div>
+                        <div className="stat-card">
+                            <div className="stat-label">Absolute Return</div>
+                            <div className="stat-value">{portfolio.absoluteReturn.toFixed(2)}%</div>
+                            <div className={`stat-change ${portfolio.absoluteReturn >= 0 ? 'positive' : 'negative'}`}>
+                                Target: 30% annual
+                            </div>
+                        </div>
+                        <div className="stat-card">
+                            <div className="stat-label">XIRR</div>
+                            <div className="stat-value">{portfolio.xirr.toFixed(2)}%</div>
+                            <div className={`stat-change ${portfolio.xirr >= 30 ? 'positive' : 'neutral'}`}>
+                                {portfolio.xirr >= 30 ? 'On Target ✓' : 'Building...'}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="grid-2">
+                        <div className="card">
+                            <div className="card-header">
+                                <div className="card-icon">📊</div>
+                                Asset Allocation
+                            </div>
+                            {Object.entries(portfolio.allocation).map(([category, data]) => (
+                                <div key={category} style={{ marginBottom: '16px' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                        <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{category}</span>
+                                        <span style={{ fontSize: '0.85rem', color: 'var(--accent-green)' }}>
+                                            {data.current.toFixed(1)}% / {data.target}%
+                                        </span>
+                                    </div>
+                                    <div className="progress-bar">
+                                        <div 
+                                            className="progress-fill" 
+                                            style={{ width: `${(data.current / data.target) * 100}%` }}
+                                        ></div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="card">
+                            <div className="card-header">
+                                <div className="card-icon">🚨</div>
+                                Active Alerts
+                            </div>
+                            {portfolio.alerts.map((alert, idx) => (
+                                <div key={idx} style={{ 
+                                    display: 'flex', 
+                                    justifyContent: 'space-between', 
+                                    alignItems: 'center',
+                                    marginBottom: '12px',
+                                    padding: '12px',
+                                    background: 'var(--bg-tertiary)',
+                                    borderRadius: '8px',
+                                    border: `1px solid ${alert.triggered ? 'var(--accent-red)' : 'var(--border)'}`
+                                }}>
+                                    <div>
+                                        <div style={{ fontWeight: '600', marginBottom: '4px' }}>{alert.type}</div>
+                                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{alert.condition}</div>
+                                    </div>
+                                    <span className={`alert-badge alert-${alert.priority.toLowerCase()}`}>
+                                        {alert.status}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="card">
+                        <div className="card-header">
+                            <div className="card-icon">📈</div>
+                            Quick Actions
+                        </div>
+                        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                            <button className="btn" onClick={() => setShowModal(true)}>
+                                + Add Daily Investment
+                            </button>
+                            <button className="btn btn-secondary">
+                                📊 View Reports
+                            </button>
+                            <button className="btn btn-secondary">
+                                ⚙️ Rebalance Portfolio
+                            </button>
+                            <button className="btn btn-secondary">
+                                💾 Export Data
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const TransactionsView = () => (
+                <div className="animate-in">
+                    <div className="card">
+                        <div className="card-header">
+                            <div className="card-icon">📝</div>
+                            Transaction History
+                            <div style={{ marginLeft: 'auto' }}>
+                                <button className="btn" onClick={() => setShowModal(true)}>+ Add Transaction</button>
+                            </div>
+                        </div>
+                        <div className="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Type</th>
+                                        <th>Category</th>
+                                        <th>Stock/Fund</th>
+                                        <th>Quantity</th>
+                                        <th>Price</th>
+                                        <th>Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {portfolio.transactions.length === 0 ? (
+                                        <tr>
+                                            <td colSpan="7" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                                                No transactions yet. Add your first investment!
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        portfolio.transactions.map(t => (
+                                            <tr key={t.id}>
+                                                <td>{new Date(t.date).toLocaleDateString('en-IN')}</td>
+                                                <td><span className={t.type === 'BUY' ? 'positive' : 'negative'}>{t.type}</span></td>
+                                                <td>{t.category}</td>
+                                                <td>{t.name}</td>
+                                                <td>{t.quantity}</td>
+                                                <td>₹{t.price.toLocaleString('en-IN')}</td>
+                                                <td>₹{t.amount.toLocaleString('en-IN')}</td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const HoldingsView = () => (
+                <div className="animate-in">
+                    <div className="card">
+                        <div className="card-header">
+                            <div className="card-icon">💼</div>
+                            Current Holdings
+                        </div>
+                        <div className="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Stock/Fund</th>
+                                        <th>Category</th>
+                                        <th>Quantity</th>
+                                        <th>Avg Price</th>
+                                        <th>Current Price</th>
+                                        <th>Invested</th>
+                                        <th>Current Value</th>
+                                        <th>Gain/Loss</th>
+                                        <th>Return %</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {portfolio.holdings.length === 0 ? (
+                                        <tr>
+                                            <td colSpan="9" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                                                No holdings yet. Start investing to see your portfolio here!
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        portfolio.holdings.map((h, idx) => (
+                                            <tr key={idx}>
+                                                <td style={{ fontWeight: '600' }}>{h.name}</td>
+                                                <td>{h.category}</td>
+                                                <td>{h.quantity}</td>
+                                                <td>₹{h.avgPrice.toFixed(2)}</td>
+                                                <td>₹{h.currentPrice.toFixed(2)}</td>
+                                                <td>₹{h.invested.toLocaleString('en-IN')}</td>
+                                                <td>₹{h.currentValue.toLocaleString('en-IN')}</td>
+                                                <td className={h.gainLoss >= 0 ? 'positive' : 'negative'}>
+                                                    ₹{h.gainLoss.toLocaleString('en-IN')}
+                                                </td>
+                                                <td className={h.returnPercent >= 0 ? 'positive' : 'negative'}>
+                                                    {h.returnPercent.toFixed(2)}%
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const AlertsView = () => (
+                <div className="animate-in">
+                    <div className="card">
+                        <div className="card-header">
+                            <div className="card-icon">⚠️</div>
+                            Risk Alerts & Monitoring
+                        </div>
+                        <div className="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Alert Type</th>
+                                        <th>Condition</th>
+                                        <th>Status</th>
+                                        <th>Priority</th>
+                                        <th>Action Required</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {portfolio.alerts.map((alert, idx) => (
+                                        <tr key={idx}>
+                                            <td style={{ fontWeight: '600' }}>{alert.type}</td>
+                                            <td>{alert.condition}</td>
+                                            <td>
+                                                <span className={`alert-badge ${alert.triggered ? 'alert-critical' : 'alert-low'}`}>
+                                                    {alert.triggered ? 'TRIGGERED' : alert.status}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span className={`alert-badge alert-${alert.priority.toLowerCase()}`}>
+                                                    {alert.priority}
+                                                </span>
+                                            </td>
+                                            <td style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                                                {alert.triggered ? 'Immediate action required' : 'Monitor continuously'}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div className="card" style={{ marginTop: '20px' }}>
+                        <div className="card-header">
+                            <div className="card-icon">📊</div>
+                            Risk Metrics
+                        </div>
+                        <div className="stats-grid">
+                            <div className="stat-card">
+                                <div className="stat-label">Maximum Drawdown</div>
+                                <div className="stat-value">0.00%</div>
+                                <div className="stat-change neutral">Target: &lt; 15%</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-label">Portfolio Beta</div>
+                                <div className="stat-value">0.00</div>
+                                <div className="stat-change neutral">Target: 1.0-1.2</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-label">Sharpe Ratio</div>
+                                <div className="stat-value">0.00</div>
+                                <div className="stat-change neutral">Target: &gt; 1.5</div>
+                            </div>
+                            <div className="stat-card">
+                                <div className="stat-label">Volatility (σ)</div>
+                                <div className="stat-value">0.00%</div>
+                                <div className="stat-change neutral">Target: &lt; 20%</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const PerformanceView = () => (
+                <div className="animate-in">
+                    <div className="card">
+                        <div className="card-header">
+                            <div className="card-icon">📈</div>
+                            Monthly Performance Tracker
+                        </div>
+                        <div className="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Month</th>
+                                        <th>Invested This Month</th>
+                                        <th>Total Invested</th>
+                                        <th>Portfolio Value</th>
+                                        <th>Absolute Return %</th>
+                                        <th>XIRR %</th>
+                                        <th>Nifty Return %</th>
+                                        <th>Outperformance</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {['Feb 2026', 'Mar 2026', 'Apr 2026', 'May 2026', 'Jun 2026', 'Jul 2026'].map((month, idx) => (
+                                        <tr key={idx}>
+                                            <td style={{ fontWeight: '600' }}>{month}</td>
+                                            <td>₹1,50,000</td>
+                                            <td>₹{((idx + 1) * 150000).toLocaleString('en-IN')}</td>
+                                            <td>-</td>
+                                            <td>-</td>
+                                            <td>-</td>
+                                            <td>-</td>
+                                            <td>-</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div className="card" style={{ marginTop: '20px' }}>
+                        <div className="card-header">
+                            <div className="card-icon">🎯</div>
+                            Target vs Actual
+                        </div>
+                        <div style={{ marginTop: '20px' }}>
+                            <div style={{ marginBottom: '24px' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                                    <span>Daily Investment Target</span>
+                                    <span className="positive">100% (₹5,000/₹5,000)</span>
+                                </div>
+                                <div className="progress-bar">
+                                    <div className="progress-fill" style={{ width: '100%' }}></div>
+                                </div>
+                            </div>
+                            <div style={{ marginBottom: '24px' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                                    <span>Return Target (30% Annual)</span>
+                                    <span className="neutral">0% (Building...)</span>
+                                </div>
+                                <div className="progress-bar">
+                                    <div className="progress-fill" style={{ width: '0%' }}></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                                    <span>100-Day Journey Progress</span>
+                                    <span className="positive">{portfolio.dayCount}%</span>
+                                </div>
+                                <div className="progress-bar">
+                                    <div className="progress-fill" style={{ width: `${portfolio.dayCount}%` }}></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            return (
+                <div>
+                    <header>
+                        <div className="container">
+                            <h1>Portfolio Command Center</h1>
+                            <div className="subtitle">
+                                ₹5,000 Daily Investment Strategy
+                                <span className="live-status">
+                                    <span className="live-dot"></span>
+                                    Live Tracking
+                                </span>
+                            </div>
+                        </div>
+                    </header>
+
+                    <div className="container">
+                        <div className="tabs">
+                            <button 
+                                className={`tab ${activeTab === 'dashboard' ? 'active' : ''}`}
+                                onClick={() => setActiveTab('dashboard')}
+                            >
+                                📊 Dashboard
+                            </button>
+                            <button 
+                                className={`tab ${activeTab === 'transactions' ? 'active' : ''}`}
+                                onClick={() => setActiveTab('transactions')}
+                            >
+                                📝 Transactions
+                            </button>
+                            <button 
+                                className={`tab ${activeTab === 'holdings' ? 'active' : ''}`}
+                                onClick={() => setActiveTab('holdings')}
+                            >
+                                💼 Holdings
+                            </button>
+                            <button 
+                                className={`tab ${activeTab === 'alerts' ? 'active' : ''}`}
+                                onClick={() => setActiveTab('alerts')}
+                            >
+                                🚨 Alerts
+                            </button>
+                            <button 
+                                className={`tab ${activeTab === 'performance' ? 'active' : ''}`}
+                                onClick={() => setActiveTab('performance')}
+                            >
+                                📈 Performance
+                            </button>
+                        </div>
+
+                        {activeTab === 'dashboard' && <DashboardView />}
+                        {activeTab === 'transactions' && <TransactionsView />}
+                        {activeTab === 'holdings' && <HoldingsView />}
+                        {activeTab === 'alerts' && <AlertsView />}
+                        {activeTab === 'performance' && <PerformanceView />}
+                    </div>
+
+                    {/* Add Transaction Modal */}
+                    <div className={`modal ${showModal ? 'active' : ''}`}>
+                        <div className="modal-content">
+                            <span className="close-modal" onClick={() => setShowModal(false)}>×</span>
+                            <h2 style={{ fontFamily: 'Syne', marginBottom: '20px' }}>Add Daily Investment</h2>
+                            
+                            <div className="input-group">
+                                <label>Date</label>
+                                <input 
+                                    type="date" 
+                                    value={newTransaction.date}
+                                    onChange={(e) => setNewTransaction({...newTransaction, date: e.target.value})}
+                                />
+                            </div>
+
+                            <div className="input-group">
+                                <label>Category</label>
+                                <select 
+                                    value={newTransaction.category}
+                                    onChange={(e) => setNewTransaction({...newTransaction, category: e.target.value})}
+                                >
+                                    <option>Large Cap</option>
+                                    <option>Multi-Cap Funds</option>
+                                    <option>Sectoral Leaders</option>
+                                    <option>Mid-Cap</option>
+                                    <option>Small-Cap</option>
+                                    <option>Opportunities</option>
+                                </select>
+                            </div>
+
+                            <div className="input-group">
+                                <label>Stock/Fund Name</label>
+                                <input 
+                                    type="text" 
+                                    placeholder="e.g., HDFC Bank, Nifty 50 ETF"
+                                    value={newTransaction.name}
+                                    onChange={(e) => setNewTransaction({...newTransaction, name: e.target.value})}
+                                />
+                            </div>
+
+                            <div className="input-group">
+                                <label>Quantity</label>
+                                <input 
+                                    type="number" 
+                                    placeholder="Number of shares"
+                                    value={newTransaction.quantity}
+                                    onChange={(e) => setNewTransaction({...newTransaction, quantity: parseFloat(e.target.value)})}
+                                />
+                            </div>
+
+                            <div className="input-group">
+                                <label>Price per Share</label>
+                                <input 
+                                    type="number" 
+                                    placeholder="₹0.00"
+                                    value={newTransaction.price}
+                                    onChange={(e) => setNewTransaction({...newTransaction, price: parseFloat(e.target.value)})}
+                                />
+                            </div>
+
+                            <div className="input-group">
+                                <label>Total Amount</label>
+                                <input 
+                                    type="number" 
+                                    value={newTransaction.amount}
+                                    onChange={(e) => setNewTransaction({...newTransaction, amount: parseFloat(e.target.value)})}
+                                />
+                            </div>
+
+                            <button className="btn" style={{ width: '100%' }} onClick={addTransaction}>
+                                Add Transaction
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<PortfolioTracker />, document.getElementById('root'));
+    </script>
+</body>
+</html>
